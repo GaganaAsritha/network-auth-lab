@@ -26,6 +26,7 @@ users={
 failed_login_user = {}
 failed_login_ip = {}
 blocked_ips = {}
+ip_strikes = {}
 
 MAX_ATTEMPTS = 3
 WINDOW_SECONDS = 10
@@ -77,7 +78,17 @@ def handle_client(conn, client_ip):
                        record_failure(client_ip, failed_login_ip)
 
                        if len(failed_login_ip.get(client_ip,[])) >= MAX_ATTEMPTS:
-                            blocked_ips[client_ip] = time.time()
+                            
+                            if client_ip not in ip_strikes:
+                                 ip_strikes[client_ip] = 1
+                            else:
+                                 ip_strikes[client_ip] += 1
+                            
+                            strike_count = ip_strikes[client_ip]
+
+                            block_time = BLOCK_DURATION * (2 ** (strike_count - 1))
+
+                            blocked_ips[client_ip] = (time.time(), block_time)
 
                 log_attempt(client_ip, username, "FAIL")
                 conn.sendall("FAIL\n".encode())
@@ -131,7 +142,9 @@ def is_ip_blocked(ip):
      current_time = time.time()
 
      if ip in blocked_ips:
-          if current_time - blocked_ips[ip] <= BLOCK_DURATION:
+          start_time, duration = blocked_ips[ip]
+
+          if current_time - start_time <= duration:
                return True
           else:
                del blocked_ips[ip] 
