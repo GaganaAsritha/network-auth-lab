@@ -2,15 +2,13 @@ import threading
 import bcrypt
 import socket
 import time
+import json
+from config import *
 
-HOST = "127.0.0.1"
-PORT = 5000
 
 lock = threading.Lock()
 active_connections = 0
 connection_lock = threading.Lock()
-MAX_CONNECTIONS = 5
-BLOCK_DURATION = 30
 
 
 def hash_password(password: str) -> bytes:
@@ -23,13 +21,10 @@ users={
     "bob": hash_password("bob123")
 }
 
-failed_login_user = {}
-failed_login_ip = {}
+failed_attempts_user = {}
+failed_attempts_ip = {}
 blocked_ips = {}
 ip_strikes = {}
-
-MAX_ATTEMPTS = 3
-WINDOW_SECONDS = 10
 
 
 def handle_client(conn, client_ip):
@@ -60,8 +55,8 @@ def handle_client(conn, client_ip):
         _,username,password = parts
 
         with lock:
-               if is_rate_limited(username, failed_login_user) or \
-                 is_rate_limited(client_ip,failed_login_ip):
+               if is_rate_limited(username, failed_attempts_user) or \
+                 is_rate_limited(client_ip,failed_attempts_ip):
                        log_attempt(client_ip, username, "BLOCKED")
                        conn.sendall("FAIL\n".encode())
                        return
@@ -74,10 +69,10 @@ def handle_client(conn, client_ip):
 
         if not auth_success:
                 with lock:
-                       record_failure(username, failed_login_user)
-                       record_failure(client_ip, failed_login_ip)
+                       record_failure(username, failed_attempts_user)
+                       record_failure(client_ip, failed_attempts_ip)
 
-                       if len(failed_login_ip.get(client_ip,[])) >= MAX_ATTEMPTS:
+                       if len(failed_attempts_ip.get(client_ip,[])) >= MAX_ATTEMPTS:
                             
                             if client_ip not in ip_strikes:
                                  ip_strikes[client_ip] = 1
@@ -118,6 +113,10 @@ def is_rate_limited(key,store):
     
     store[key] = clean_old_attempts(store[key])
 
+    if len(store[key]) == 0:
+         del store[key]
+         return False
+
     return len(store[key]) >= MAX_ATTEMPTS
 
 
@@ -130,12 +129,15 @@ def record_failure(key,store):
 
 
 def log_attempt(ip, username, result):
-     timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-
-     log_line = f"[{timestamp}] | IP: {ip} | USER: {username} | RESULT: {result}\n"
+     log_data = {
+          "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+          "ip": ip,
+          "user": username,
+          "result": result
+     }
 
      with open("auth.log", "a") as f:
-          f.write(log_line)
+          f.write(json.dumps(log_data) + "\n")
 
 
 def is_ip_blocked(ip):
@@ -148,6 +150,9 @@ def is_ip_blocked(ip):
                return True
           else:
                del blocked_ips[ip] 
+
+               if ip in ip_strikes:
+                    del ip_strikes[ip]
      return False
 
 
