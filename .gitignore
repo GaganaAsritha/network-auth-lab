@@ -5,7 +5,8 @@
 *.class
 
 #Python
-_pycache_/
+__pycache__/
+*.py[cod]
 
 #Environment files
 .env

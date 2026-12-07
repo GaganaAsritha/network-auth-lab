@@ -1,19 +1,14 @@
 import threading
-import bcrypt
 import socket
 import time
 import json
 from config import *
+from password_service import hash_password, verify_password
 
 
 lock = threading.Lock()
 active_connections = 0
 connection_lock = threading.Lock()
-
-
-def hash_password(password: str) -> bytes:
-    salt=bcrypt.gensalt()
-    return bcrypt.hashpw(password.encode(), salt)
 
 
 users={
@@ -64,7 +59,7 @@ def handle_client(conn, client_ip):
         auth_success = False
 
         if username in users:
-                if bcrypt.checkpw(password.encode(), users[username]):
+                if verify_password(password, users[username]):
                        auth_success = True
 
         if not auth_success:
