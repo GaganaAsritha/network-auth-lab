@@ -1,17 +1,53 @@
 from fastapi import FastAPI,  Depends, HTTPException
 from pydantic import BaseModel
-from password_service import hash_password
+from password_service import hash_password, verify_password
 from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.models.user import User
+from app.core.security import create_access_token, verify_access_token
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 app=FastAPI()
+oauth2_scheme = HTTPBearer()
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    token = credentials.credentials
+    payload = verify_access_token(token)
+
+    if payload is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    
+    user_id=payload.get("sub")
+    if not isinstance(user_id, str) or not user_id.isdigit():
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid token payload",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    current_user = db.query(User).filter(User.id == int(user_id)).first()
+
+    if current_user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="User not found",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+    
+    return current_user
 
 @app.get("/")
 def home():
     return {"message": "Network Authentication Platform is running"}
 
 class UserCreate(BaseModel):
+    username: str
+    password: str
+
+class UserLogin(BaseModel):
     username: str
     password: str
 
@@ -40,4 +76,44 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
         "message": "User registered successfully!",
         "user_id": new_user.id,
         "username": new_user.username
+    }
+
+@app.post("/login")
+def login_user(user: UserLogin, db: Session = Depends(get_db)):
+
+    existing_user = db.query(User).filter(
+        User.username == user.username
+    ).first()
+
+    if not existing_user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid username or password"
+        )
+
+    password_is_valid = verify_password(
+        user.password,
+        existing_user.hashed_password.encode("utf-8")
+    )
+
+    if not password_is_valid:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid username or password"
+        )
+
+    access_token = create_access_token(
+        data={"sub": str(existing_user.id)}
+    )
+
+    return {
+        "access token": access_token,
+        "token_type": "bearer"
+    }
+
+@app.post("/profile")
+def get_profile(current_user: User = Depends(get_current_user)):
+    return {
+        "message": "You are authenticated!",
+        "user_id":  current_user.id
     }
