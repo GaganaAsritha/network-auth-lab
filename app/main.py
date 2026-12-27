@@ -1,4 +1,4 @@
-from fastapi import FastAPI,  Depends, HTTPException
+from fastapi import FastAPI,  Depends, HTTPException, Request
 from pydantic import BaseModel
 from password_service import hash_password, verify_password
 from sqlalchemy.orm import Session
@@ -6,6 +6,7 @@ from app.database.connection import get_db
 from app.models.user import User
 from app.core.security import create_access_token, verify_access_token
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from app.services.authentication_log_service import log_authentication_event
 
 app=FastAPI()
 oauth2_scheme = HTTPBearer()
@@ -79,13 +80,24 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
     }
 
 @app.post("/login")
-def login_user(user: UserLogin, db: Session = Depends(get_db)):
+def login_user(user: UserLogin,  request: Request, db: Session = Depends(get_db)):
+
+    ip_address = request.client.host if request.client else None
 
     existing_user = db.query(User).filter(
         User.username == user.username
     ).first()
 
     if not existing_user:
+
+        log_authentication_event(
+            db=db,
+            username=user.username,
+            event_type="LOGIN_FAILURE",
+            user_id=None,
+            ip_address=ip_address,
+            details="Username does not exist"
+        )
         raise HTTPException(
             status_code=401,
             detail="Invalid username or password"
@@ -97,6 +109,16 @@ def login_user(user: UserLogin, db: Session = Depends(get_db)):
     )
 
     if not password_is_valid:
+
+        log_authentication_event(
+            db=db,
+            username=user.username,
+            event_type="LOGIN_FAILURE",
+            user_id=existing_user.id,
+            ip_address=ip_address,
+            details="Invalid password"
+        )
+
         raise HTTPException(
             status_code=401,
             detail="Invalid username or password"
@@ -106,8 +128,17 @@ def login_user(user: UserLogin, db: Session = Depends(get_db)):
         data={"sub": str(existing_user.id)}
     )
 
+    log_authentication_event(
+        db=db,
+        username=user.username,
+        event_type="LOGIN_SUCCESS",
+        user_id=existing_user.id,
+        ip_address=ip_address,
+        details="User authenticated successfully"
+    )
+
     return {
-        "access token": access_token,
+        "access_token": access_token,
         "token_type": "bearer"
     }
 

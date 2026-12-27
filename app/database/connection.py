@@ -31,6 +31,7 @@ with engine.connect() as connection:
     print(result.fetchone())
 
 from app.models import user
+from app.models import authentication_log
 
 Base.metadata.create_all(bind=engine)
 
