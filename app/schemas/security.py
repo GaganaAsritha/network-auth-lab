@@ -1,0 +1,14 @@
+from pydantic import BaseModel
+from datetime import datetime
+
+class AuthenticationLogResponse(BaseModel):
+
+    model_config = {"from_attributes": True}
+    
+    id: int
+    user_id: int | None
+    username: str
+    event_type: str
+    ip_address: str | None
+    timestamp: datetime
+    details: str | None

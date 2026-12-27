@@ -7,7 +7,9 @@ from app.models.user import User
 from app.core.security import create_access_token, verify_access_token
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.services.authentication_log_service import log_authentication_event
-
+from app.services.security_monitoring_service import get_all_authentication_logs
+from app.schemas.security import AuthenticationLogResponse
+ 
 app=FastAPI()
 oauth2_scheme = HTTPBearer()
 
@@ -38,6 +40,15 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(oauth2_
             headers={"WWW-Authenticate": "Bearer"}
         )
     
+    return current_user
+
+def get_current_admin(current_user: User = Depends(get_current_user)):
+    if current_user.role != "ADMIN":
+        raise HTTPException(
+            status_code=403,
+            detail="Administrator privileges required"
+        )
+
     return current_user
 
 @app.get("/")
@@ -148,3 +159,7 @@ def get_profile(current_user: User = Depends(get_current_user)):
         "message": "You are authenticated!",
         "user_id":  current_user.id
     }
+
+@app.get("/security/logs", response_model=list[AuthenticationLogResponse])
+def get_security_logs(current_admin: User=Depends(get_current_admin), db: Session=Depends(get_db)):
+    return get_all_authentication_logs(db)

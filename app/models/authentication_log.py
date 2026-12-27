@@ -18,3 +18,5 @@ class AuthenticationLog(Base):
     timestamp = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     details = Column(String, nullable=True)
+
+    
