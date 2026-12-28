@@ -7,8 +7,8 @@ from app.models.user import User
 from app.core.security import create_access_token, verify_access_token
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.services.authentication_log_service import log_authentication_event
-from app.services.security_monitoring_service import get_all_authentication_logs, get_failed_login_attempts
-from app.schemas.security import AuthenticationLogResponse, FailedLoginAttemptsResponse
+from app.services.security_monitoring_service import get_all_authentication_logs, get_failed_login_attempts, get_failed_attempts_by_ip
+from app.schemas.security import AuthenticationLogResponse, FailedLoginAttemptsResponse, FailedAttemptsByIPResponse
  
 app=FastAPI()
 oauth2_scheme = HTTPBearer()
@@ -167,3 +167,7 @@ def get_security_logs(current_admin: User=Depends(get_current_admin), db: Sessio
 @app.get("/security/failed-attempts", response_model=list[FailedLoginAttemptsResponse])
 def get_failed_attempts(current_admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     return get_failed_login_attempts(db)
+
+@app.get("/security/failed-attempts-ip", response_model=list[FailedAttemptsByIPResponse])
+def get_failed_attempts_by_ip_endpoint(current_admin: User=Depends(get_current_admin), db: Session = Depends(get_db)):
+    return get_failed_attempts_by_ip(db)

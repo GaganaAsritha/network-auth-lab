@@ -16,3 +16,7 @@ class AuthenticationLogResponse(BaseModel):
 class FailedLoginAttemptsResponse(BaseModel):
     username: str
     failed_attempts: int
+
+class FailedAttemptsByIPResponse(BaseModel):
+    ip_address: str
+    failed_attempts: int
