@@ -4,7 +4,7 @@ from datetime import datetime
 class AuthenticationLogResponse(BaseModel):
 
     model_config = {"from_attributes": True}
-    
+
     id: int
     user_id: int | None
     username: str
@@ -12,3 +12,7 @@ class AuthenticationLogResponse(BaseModel):
     ip_address: str | None
     timestamp: datetime
     details: str | None
+
+class FailedLoginAttemptsResponse(BaseModel):
+    username: str
+    failed_attempts: int
