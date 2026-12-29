@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from app.models.authentication_log import AuthenticationLog
 from datetime import datetime, timedelta, timezone
+from app.core.config import USERNAME_SUSPICIOUS_THRESHOLD, USERNAME_HIGH_RISK_THRESHOLD, IP_SUSPICIOUS_THRESHOLD, IP_HIGH_RISK_THRESHOLD
 
 def get_all_authentication_logs(db: Session):
     return db.query(AuthenticationLog).order_by(AuthenticationLog.timestamp.desc()).all()
@@ -28,3 +29,52 @@ def get_failed_attempts_by_ip(db: Session):
         ip_counts[attempt.ip_address] = ip_counts.get(attempt.ip_address, 0) + 1
 
     return [{"ip_address": ip, "failed_attempts": count} for ip, count in ip_counts.items()]
+
+def classify_risk(count, suspicious_threshold, high_risk_threshold):
+    if count >= high_risk_threshold:
+        return "HIGH_RISK"
+    elif count >= suspicious_threshold:
+        return "SUSPICIOUS"
+    else:
+        return "NORMAL"
+
+def detect_suspicious_username_activity(db: Session):
+    username_attempts = get_failed_login_attempts(db)
+    suspicious_activity = []
+
+    for attempt in username_attempts:
+        risk_level = classify_risk(
+            attempt["failed_attempts"],
+            USERNAME_SUSPICIOUS_THRESHOLD,
+            USERNAME_HIGH_RISK_THRESHOLD
+        )
+
+        if risk_level != "NORMAL":
+            suspicious_activity.append({
+                "username": attempt["username"],
+                "failed_attempts": attempt["failed_attempts"],
+                "risk_level": risk_level
+
+            })
+
+    return suspicious_activity
+
+def detect_suspicious_ip_activity(db: Session):
+    ip_attempts = get_failed_attempts_by_ip(db)
+    suspicious_activity = []
+
+    for attempt in ip_attempts:
+        risk_level = classify_risk(
+            attempt["failed_attempts"],
+            IP_SUSPICIOUS_THRESHOLD,
+            IP_HIGH_RISK_THRESHOLD
+        )
+
+        if risk_level != "NORMAL":
+            suspicious_activity.append({
+                "ip_address": attempt["ip_address"],
+                "failed_attempts": attempt["failed_attempts"],
+                "risk_level": risk_level
+            })
+
+    return suspicious_activity

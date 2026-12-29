@@ -7,8 +7,8 @@ from app.models.user import User
 from app.core.security import create_access_token, verify_access_token
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.services.authentication_log_service import log_authentication_event
-from app.services.security_monitoring_service import get_all_authentication_logs, get_failed_login_attempts, get_failed_attempts_by_ip
-from app.schemas.security import AuthenticationLogResponse, FailedLoginAttemptsResponse, FailedAttemptsByIPResponse
+from app.services.security_monitoring_service import get_all_authentication_logs, get_failed_login_attempts, get_failed_attempts_by_ip, detect_suspicious_username_activity, detect_suspicious_ip_activity
+from app.schemas.security import AuthenticationLogResponse, FailedLoginAttemptsResponse, FailedAttemptsByIPResponse, SuspiciousUsernameResponse, SuspiciousIPResponse
  
 app=FastAPI()
 oauth2_scheme = HTTPBearer()
@@ -168,6 +168,14 @@ def get_security_logs(current_admin: User=Depends(get_current_admin), db: Sessio
 def get_failed_attempts(current_admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     return get_failed_login_attempts(db)
 
-@app.get("/security/failed-attempts-ip", response_model=list[FailedAttemptsByIPResponse])
+@app.get("/security/failed-attempts-by-ip", response_model=list[FailedAttemptsByIPResponse])
 def get_failed_attempts_by_ip_endpoint(current_admin: User=Depends(get_current_admin), db: Session = Depends(get_db)):
     return get_failed_attempts_by_ip(db)
+
+@app.get("/security/suspicious-usernames", response_model=list[SuspiciousUsernameResponse])
+def get_suspicious_usernames(current_admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    return detect_suspicious_username_activity(db)
+
+@app.get("/security/suspicious-ip_addresses", response_model=list[SuspiciousIPResponse])
+def get_suspicious_ip_addresses(current_admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    return detect_suspicious_ip_activity(db)

@@ -20,3 +20,13 @@ class FailedLoginAttemptsResponse(BaseModel):
 class FailedAttemptsByIPResponse(BaseModel):
     ip_address: str
     failed_attempts: int
+
+class SuspiciousUsernameResponse(BaseModel):
+    username: str
+    failed_attempts: int
+    risk_level: str
+
+class SuspiciousIPResponse(BaseModel):
+    ip_address: str
+    failed_attempts: int
+    risk_level: str
