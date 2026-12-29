@@ -53,8 +53,8 @@ def detect_suspicious_username_activity(db: Session):
             suspicious_activity.append({
                 "username": attempt["username"],
                 "failed_attempts": attempt["failed_attempts"],
-                "risk_level": risk_level
-
+                "risk_level": risk_level,
+                "priority": assign_priority(risk_level)
             })
 
     return suspicious_activity
@@ -74,7 +74,16 @@ def detect_suspicious_ip_activity(db: Session):
             suspicious_activity.append({
                 "ip_address": attempt["ip_address"],
                 "failed_attempts": attempt["failed_attempts"],
-                "risk_level": risk_level
+                "risk_level": risk_level,
+                "priority": assign_priority(risk_level)
             })
 
     return suspicious_activity
+
+def assign_priority(risk_level):
+    if risk_level == "HIGH_RISK":
+        return "CRITICAL"
+    elif risk_level == "SUSPICIOUS":
+        return "MEDIUM"
+    else:
+        return "LOW"
