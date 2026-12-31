@@ -32,3 +32,11 @@ class SuspiciousIPResponse(BaseModel):
     failed_attempts: int
     risk_level: str
     priority: str
+
+class RapidFailedLoginResponse(BaseModel):
+    username: str
+    failed_attempts: int
+
+class RapidFailedLoginIPResponse(BaseModel):
+    ip_address: str
+    failed_attempts: int

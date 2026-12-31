@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from app.models.authentication_log import AuthenticationLog
 from datetime import datetime, timedelta, timezone
-from app.core.config import USERNAME_SUSPICIOUS_THRESHOLD, USERNAME_HIGH_RISK_THRESHOLD, IP_SUSPICIOUS_THRESHOLD, IP_HIGH_RISK_THRESHOLD
+from app.core.config import USERNAME_SUSPICIOUS_THRESHOLD, USERNAME_HIGH_RISK_THRESHOLD, IP_SUSPICIOUS_THRESHOLD, IP_HIGH_RISK_THRESHOLD, RAPID_LOGIN_ATTEMPT_THRESHOLD, RAPID_LOGIN_TIME_WINDOW_SECONDS, IP_RAPID_LOGIN_ATTEMPT_THRESHOLD, IP_RAPID_LOGIN_TIME_WINDOW_SECONDS
 
 def get_all_authentication_logs(db: Session):
     return db.query(AuthenticationLog).order_by(AuthenticationLog.timestamp.desc()).all()
@@ -87,3 +87,53 @@ def assign_priority(risk_level):
         return "MEDIUM"
     else:
         return "LOW"
+
+def detect_rapid_failed_logins(db: Session):
+    current_time = datetime.now(timezone.utc)
+    time_window = current_time-timedelta(seconds = RAPID_LOGIN_TIME_WINDOW_SECONDS)
+
+    failed_attempts = db.query(AuthenticationLog).filter(
+        AuthenticationLog.event_type == "LOGIN_FAILURE",
+        AuthenticationLog.timestamp >= time_window
+    ).all()
+
+    attempt_counts = {}
+
+    for attempt in failed_attempts:
+        attempt_counts[attempt.username] = attempt_counts.get(attempt.username, 0) + 1
+
+    rapid_activity = []
+
+    for username, count in attempt_counts.items():
+        if count >= RAPID_LOGIN_ATTEMPT_THRESHOLD:
+            rapid_activity.append({
+                "username": username,
+                "failed_attempts": count
+            })
+    return rapid_activity
+
+def detect_rapid_failed_logins_by_ip(db: Session):
+    current_time = datetime.now(timezone.utc)
+    time_window = current_time-timedelta(seconds = IP_RAPID_LOGIN_TIME_WINDOW_SECONDS)
+
+    failed_attempts = db.query(AuthenticationLog).filter(
+        AuthenticationLog.event_type == "LOGIN_FAILURE",
+        AuthenticationLog.timestamp >= time_window,
+        AuthenticationLog.ip_address.isnot(None)
+        ).all()
+
+    attempt_counts = {}
+
+    for attempt in failed_attempts:
+        attempt_counts[attempt.ip_address] = attempt_counts.get(attempt.ip_address, 0) + 1
+
+    rapid_activity = []
+
+    for ip_address, count in attempt_counts.items():
+        if count >= IP_RAPID_LOGIN_ATTEMPT_THRESHOLD:
+            rapid_activity.append({
+                "ip_address": ip_address,
+                "failed_attempts": count
+            })
+
+    return rapid_activity
