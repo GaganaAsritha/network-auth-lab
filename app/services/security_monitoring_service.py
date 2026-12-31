@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Session
 from app.models.authentication_log import AuthenticationLog
 from datetime import datetime, timedelta, timezone
-from app.core.config import USERNAME_SUSPICIOUS_THRESHOLD, USERNAME_HIGH_RISK_THRESHOLD, IP_SUSPICIOUS_THRESHOLD, IP_HIGH_RISK_THRESHOLD, RAPID_LOGIN_ATTEMPT_THRESHOLD, RAPID_LOGIN_TIME_WINDOW_SECONDS, IP_RAPID_LOGIN_ATTEMPT_THRESHOLD, IP_RAPID_LOGIN_TIME_WINDOW_SECONDS
+from app.core.config import USERNAME_SUSPICIOUS_THRESHOLD, USERNAME_HIGH_RISK_THRESHOLD, IP_SUSPICIOUS_THRESHOLD, IP_HIGH_RISK_THRESHOLD, PASSWORD_SPRAYING_USERNAME_THRESHOLD, PASSWORD_SPRAYING_TIME_WINDOW_SECONDS
+from app.core.config import RAPID_LOGIN_ATTEMPT_THRESHOLD, RAPID_LOGIN_TIME_WINDOW_SECONDS, IP_RAPID_LOGIN_ATTEMPT_THRESHOLD, IP_RAPID_LOGIN_TIME_WINDOW_SECONDS
 
 def get_all_authentication_logs(db: Session):
     return db.query(AuthenticationLog).order_by(AuthenticationLog.timestamp.desc()).all()
@@ -137,3 +138,32 @@ def detect_rapid_failed_logins_by_ip(db: Session):
             })
 
     return rapid_activity
+
+def detect_password_spraying(db: Session):
+    current_time = datetime.now(timezone.utc)
+    time_window = current_time - timedelta(seconds = PASSWORD_SPRAYING_TIME_WINDOW_SECONDS)
+
+    failed_attempts = db.query(AuthenticationLog).filter(
+        AuthenticationLog.event_type == "LOGIN_FAILURE",
+        AuthenticationLog.timestamp >= time_window,
+        AuthenticationLog.ip_address.isnot(None)
+    ).all()
+
+    ip_usernames = {}
+
+    for attempt in failed_attempts:
+        if attempt.ip_address not in ip_usernames:
+            ip_usernames[attempt.ip_address] = set()
+
+        ip_usernames[attempt.ip_address].add(attempt.username)
+
+    suspicious_ips = []
+
+    for ip_address, usernames in ip_usernames.items():
+        if len(usernames) >= PASSWORD_SPRAYING_USERNAME_THRESHOLD:
+            suspicious_ips.append({
+                "ip_address": ip_address,
+                "unique_usernames": len(usernames)
+            })
+
+    return suspicious_ips

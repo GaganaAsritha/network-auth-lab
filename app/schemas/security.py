@@ -40,3 +40,7 @@ class RapidFailedLoginResponse(BaseModel):
 class RapidFailedLoginIPResponse(BaseModel):
     ip_address: str
     failed_attempts: int
+
+class PasswordSprayingResponse(BaseModel):
+    ip_address: str
+    unique_usernames: int

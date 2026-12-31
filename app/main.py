@@ -7,8 +7,10 @@ from app.models.user import User
 from app.core.security import create_access_token, verify_access_token
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.services.authentication_log_service import log_authentication_event
-from app.services.security_monitoring_service import get_all_authentication_logs, get_failed_login_attempts, get_failed_attempts_by_ip, detect_suspicious_username_activity, detect_suspicious_ip_activity, detect_rapid_failed_logins, detect_rapid_failed_logins_by_ip
-from app.schemas.security import AuthenticationLogResponse, FailedLoginAttemptsResponse, FailedAttemptsByIPResponse, SuspiciousUsernameResponse, SuspiciousIPResponse, RapidFailedLoginResponse, RapidFailedLoginIPResponse
+from app.services.security_monitoring_service import get_all_authentication_logs, get_failed_login_attempts, get_failed_attempts_by_ip, detect_suspicious_username_activity, detect_suspicious_ip_activity
+from app.services.security_monitoring_service import detect_rapid_failed_logins, detect_rapid_failed_logins_by_ip, detect_password_spraying
+from app.schemas.security import AuthenticationLogResponse, FailedLoginAttemptsResponse, FailedAttemptsByIPResponse, SuspiciousUsernameResponse, SuspiciousIPResponse
+from app.schemas.security import RapidFailedLoginResponse, RapidFailedLoginIPResponse, PasswordSprayingResponse
  
 app=FastAPI()
 oauth2_scheme = HTTPBearer()
@@ -187,3 +189,7 @@ def get_rapid_failed_logins(current_admin: User = Depends(get_current_admin), db
 @app.get("/security/rapid-failed-ip-logins", response_model=list[RapidFailedLoginIPResponse])
 def get_rapid_failed_logins_by_ip(current_admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     return detect_rapid_failed_logins_by_ip(db)
+
+@app.get("/security/password-spraying", response_model=list[PasswordSprayingResponse])
+def get_password_spraying_activity(current_admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    return detect_password_spraying(db)
