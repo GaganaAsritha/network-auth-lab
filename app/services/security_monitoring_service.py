@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from app.models.authentication_log import AuthenticationLog
 from datetime import datetime, timedelta, timezone
 from app.core.config import USERNAME_SUSPICIOUS_THRESHOLD, USERNAME_HIGH_RISK_THRESHOLD, IP_SUSPICIOUS_THRESHOLD, IP_HIGH_RISK_THRESHOLD, PASSWORD_SPRAYING_USERNAME_THRESHOLD, PASSWORD_SPRAYING_TIME_WINDOW_SECONDS
-from app.core.config import RAPID_LOGIN_ATTEMPT_THRESHOLD, RAPID_LOGIN_TIME_WINDOW_SECONDS, IP_RAPID_LOGIN_ATTEMPT_THRESHOLD, IP_RAPID_LOGIN_TIME_WINDOW_SECONDS
+from app.core.config import RAPID_LOGIN_ATTEMPT_THRESHOLD, RAPID_LOGIN_TIME_WINDOW_SECONDS, IP_RAPID_LOGIN_ATTEMPT_THRESHOLD, IP_RAPID_LOGIN_TIME_WINDOW_SECONDS, ACCOUNT_TARGETING_IP_THRESHOLD, ACCOUNT_TARGETING_TIME_WINDOW_SECONDS
 
 def get_all_authentication_logs(db: Session):
     return db.query(AuthenticationLog).order_by(AuthenticationLog.timestamp.desc()).all()
@@ -167,3 +167,32 @@ def detect_password_spraying(db: Session):
             })
 
     return suspicious_ips
+
+def detect_account_targeting(db: Session):
+    current_time = datetime.now(timezone.utc)
+    time_window = current_time - timedelta(seconds = ACCOUNT_TARGETING_TIME_WINDOW_SECONDS)
+
+    failed_attempts = db.query(AuthenticationLog).filter(
+        AuthenticationLog.event_type == "LOGIN_FAILURE",
+        AuthenticationLog.timestamp >= time_window,
+        AuthenticationLog.ip_address.isnot(None)
+    ).all()
+
+    username_ips = {}
+
+    for attempt in failed_attempts:
+        if attempt.username not in username_ips:
+            username_ips[attempt.username] = set()
+
+        username_ips[attempt.username].add(attempt.ip_address)
+
+    targeted_accounts = []
+
+    for username, ip_addressess in username_ips.items():
+        if len(ip_addressess) >= ACCOUNT_TARGETING_IP_THRESHOLD:
+            targeted_accounts.append({
+                "username": username,
+                "unique_ip_addresses": len(ip_addressess)
+            })
+
+    return targeted_accounts

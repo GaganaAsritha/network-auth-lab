@@ -44,3 +44,7 @@ class RapidFailedLoginIPResponse(BaseModel):
 class PasswordSprayingResponse(BaseModel):
     ip_address: str
     unique_usernames: int
+
+class AccountTargetingResponse(BaseModel):
+    username: str
+    unique_ip_addresses: int
