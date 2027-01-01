@@ -26,25 +26,37 @@ class SuspiciousUsernameResponse(BaseModel):
     failed_attempts: int
     risk_level: str
     priority: str
+    detection_type: str
+    description: str
 
 class SuspiciousIPResponse(BaseModel):
     ip_address: str
     failed_attempts: int
     risk_level: str
     priority: str
+    detection_type: str
+    description: str
 
 class RapidFailedLoginResponse(BaseModel):
     username: str
     failed_attempts: int
+    detection_type: str
+    description: str
 
 class RapidFailedLoginIPResponse(BaseModel):
     ip_address: str
     failed_attempts: int
+    detection_type: str
+    description: str
 
 class PasswordSprayingResponse(BaseModel):
     ip_address: str
     unique_usernames: int
+    detection_type: str
+    description: str
 
 class AccountTargetingResponse(BaseModel):
     username: str
     unique_ip_addresses: int
+    detection_type: str
+    description: str

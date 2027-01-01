@@ -55,7 +55,9 @@ def detect_suspicious_username_activity(db: Session):
                 "username": attempt["username"],
                 "failed_attempts": attempt["failed_attempts"],
                 "risk_level": risk_level,
-                "priority": assign_priority(risk_level)
+                "priority": assign_priority(risk_level),
+                "detection_type": "SUSPICIOUS_USERNAME_ACTIVITY",
+                "description": "Multiple failed login attempts detected for this username within the monitoring window."
             })
 
     return suspicious_activity
@@ -76,7 +78,9 @@ def detect_suspicious_ip_activity(db: Session):
                 "ip_address": attempt["ip_address"],
                 "failed_attempts": attempt["failed_attempts"],
                 "risk_level": risk_level,
-                "priority": assign_priority(risk_level)
+                "priority": assign_priority(risk_level),
+                "detection_type": "SUSPICIOUS_IP_ACTIVITY",
+                "description": "Multiple failed login attempts detected from this IP address within the monitoring window."
             })
 
     return suspicious_activity
@@ -109,7 +113,9 @@ def detect_rapid_failed_logins(db: Session):
         if count >= RAPID_LOGIN_ATTEMPT_THRESHOLD:
             rapid_activity.append({
                 "username": username,
-                "failed_attempts": count
+                "failed_attempts": count,
+                "detection_type": "RAPID_FAILED_LOGINS",
+                "description": "Multiple failed login attempts detected for this username within 60 seconds."
             })
     return rapid_activity
 
@@ -134,7 +140,9 @@ def detect_rapid_failed_logins_by_ip(db: Session):
         if count >= IP_RAPID_LOGIN_ATTEMPT_THRESHOLD:
             rapid_activity.append({
                 "ip_address": ip_address,
-                "failed_attempts": count
+                "failed_attempts": count,
+                "detection_type": "RAPID_FAILED_LOGINS_BY_IP",
+                "description": "Multiple failed login attempts detected from this IP address within the configured time window."
             })
 
     return rapid_activity
@@ -163,7 +171,9 @@ def detect_password_spraying(db: Session):
         if len(usernames) >= PASSWORD_SPRAYING_USERNAME_THRESHOLD:
             suspicious_ips.append({
                 "ip_address": ip_address,
-                "unique_usernames": len(usernames)
+                "unique_usernames": len(usernames),
+                "detection_type": "PASSWORD_SPRAYING",
+                "description": "Multiple usernames targeted with failed login attempts from the same IP address within the monitoring window."
             })
 
     return suspicious_ips
@@ -192,7 +202,9 @@ def detect_account_targeting(db: Session):
         if len(ip_addressess) >= ACCOUNT_TARGETING_IP_THRESHOLD:
             targeted_accounts.append({
                 "username": username,
-                "unique_ip_addresses": len(ip_addressess)
+                "unique_ip_addresses": len(ip_addressess),
+                "detection_type": "ACCOUNT_TARGETING",
+                "description": "Multiple distinct IP addressess attempted to access the same username within the monitoring window."
             })
 
     return targeted_accounts
